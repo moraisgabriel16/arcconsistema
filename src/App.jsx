@@ -6,8 +6,7 @@ import {
 } from "lucide-react";
 
 // ============================================================
-// NÚCLEO DE REGRAS DE NEGÓCIO — testado isoladamente (24/24 testes OK)
-// antes de ser embutido nesta interface.
+// NÚCLEO DE REGRAS DE NEGÓCIO
 // ============================================================
 function onlyDigits(str) { return (str || "").replace(/\D/g, ""); }
 
@@ -104,10 +103,7 @@ const fmtR$ = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency",
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 // ============================================================
-// CAMADA DE PERSISTÊNCIA — localStorage (versão standalone/Vercel)
-// Mesma interface do window.storage do Claude.ai, para o resto do
-// código não precisar mudar. Dados ficam salvos no navegador do
-// usuário (não sincronizam entre dispositivos/pessoas diferentes).
+// CAMADA DE PERSISTÊNCIA — localStorage
 // ============================================================
 const storage = {
   async get(key) {
@@ -140,8 +136,7 @@ const REQ_COLORS = {
 };
 
 // ============================================================
-// DETECÇÃO DE MOBILE (breakpoint 768px) — via matchMedia,
-// compartilhado por contexto para evitar prop-drilling.
+// DETECÇÃO DE MOBILE
 // ============================================================
 const MobileContext = createContext(false);
 const useIsMobile = () => useContext(MobileContext);
@@ -160,6 +155,7 @@ function useMediaQuery(query) {
 }
 
 export default function ArcconSystem() {
+  // TODAS AS DECLARAÇÕES DE HOOKS DEVEM FICAR AQUI, ANTES DE QUALQUER RETURN
   const [tab, setTab] = useState("dashboard");
   const [produtos, setProdutos] = useState([]);
   const [cilindros, setCilindros] = useState([]);
@@ -167,6 +163,9 @@ export default function ArcconSystem() {
   const [contratos, setContratos] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [toast, setToast] = useState(null);
+  
+  const isMobile = useMediaQuery("(max-width: 768px)");
+  const [menuAberto, setMenuAberto] = useState(false);
 
   // ---------- Carregar dados persistidos ----------
   useEffect(() => {
@@ -200,6 +199,7 @@ export default function ArcconSystem() {
   const saveClientes = (list) => { setClientes(list); persist("arccon:clientes", list); };
   const saveContratos = (list) => { setContratos(list); persist("arccon:contratos", list); };
 
+  // O RETURN ANTECIPADO AGORA VEM DEPOIS DOS HOOKS
   if (!loaded) {
     return (
       <div style={{ background: "#1B1E21", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#8A8A8A", fontFamily: "'IBM Plex Sans', sans-serif" }}>
@@ -216,8 +216,6 @@ export default function ArcconSystem() {
     { id: "contratos", label: "Contratos", icon: FileText },
   ];
 
-  const isMobile = useMediaQuery("(max-width: 768px)");
-  const [menuAberto, setMenuAberto] = useState(false);
   const tituloAtual = NAV.find((n) => n.id === tab)?.label || "";
 
   const irPara = (id) => {
@@ -246,7 +244,6 @@ export default function ArcconSystem() {
           }
         `}</style>
 
-        {/* Barra superior mobile */}
         {isMobile && (
           <div style={{
             position: "fixed", top: 0, left: 0, right: 0, height: 56, zIndex: 40,
@@ -260,13 +257,11 @@ export default function ArcconSystem() {
           </div>
         )}
 
-        {/* Fundo escurecido ao abrir a gaveta */}
         {isMobile && menuAberto && (
           <div onClick={() => setMenuAberto(false)}
             style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 45 }} />
         )}
 
-        {/* Sidebar / gaveta */}
         <div style={{
           width: 220, background: "#151719", borderRight: "1px solid #2A2E32",
           display: "flex", flexDirection: "column", flexShrink: 0,
@@ -309,7 +304,6 @@ export default function ArcconSystem() {
           </div>
         </div>
 
-        {/* Conteúdo */}
         <div style={{ flex: 1, overflowY: "auto", position: "relative", paddingTop: isMobile ? 56 : 0, width: "100%" }}>
           {tab === "dashboard" && <Dashboard produtos={produtos} cilindros={cilindros} clientes={clientes} contratos={contratos} />}
           {tab === "produtos" && <Produtos produtos={produtos} save={saveProdutos} toast={showToast} />}
