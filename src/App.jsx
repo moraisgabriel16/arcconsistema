@@ -1,8 +1,8 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, createContext, useContext } from "react";
 import {
   LayoutDashboard, Package, Cylinder, Users, FileText,
   Plus, Trash2, Pencil, X, AlertTriangle, CheckCircle2,
-  Search, ShieldAlert,
+  Search, ShieldAlert, Menu,
 } from "lucide-react";
 
 // ============================================================
@@ -139,6 +139,26 @@ const REQ_COLORS = {
   "sem-data": { text: "#8A8A8A", label: "—" },
 };
 
+// ============================================================
+// DETECÇÃO DE MOBILE (breakpoint 768px) — via matchMedia,
+// compartilhado por contexto para evitar prop-drilling.
+// ============================================================
+const MobileContext = createContext(false);
+const useIsMobile = () => useContext(MobileContext);
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia(query).matches : false
+  );
+  useEffect(() => {
+    const mql = window.matchMedia(query);
+    const handler = (e) => setMatches(e.matches);
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
+  }, [query]);
+  return matches;
+}
+
 export default function ArcconSystem() {
   const [tab, setTab] = useState("dashboard");
   const [produtos, setProdutos] = useState([]);
@@ -196,75 +216,128 @@ export default function ArcconSystem() {
     { id: "contratos", label: "Contratos", icon: FileText },
   ];
 
+  const isMobile = useMediaQuery("(max-width: 768px)");
+  const [menuAberto, setMenuAberto] = useState(false);
+  const tituloAtual = NAV.find((n) => n.id === tab)?.label || "";
+
+  const irPara = (id) => {
+    setTab(id);
+    if (isMobile) setMenuAberto(false);
+  };
+
   return (
-    <div style={{ display: "flex", height: "100vh", background: "#1B1E21", fontFamily: "'IBM Plex Sans', sans-serif", color: "#ECE9E2" }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
-        * { box-sizing: border-box; }
-        input, select { outline: none; }
-        input:focus, select:focus { border-color: #E8531F !important; }
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-thumb { background: #34393E; border-radius: 4px; }
-        table { border-collapse: collapse; width: 100%; }
-        th { text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8A8A8A; padding: 10px 12px; border-bottom: 1px solid #34393E; }
-        td { padding: 12px; border-bottom: 1px solid #26292D; font-size: 14px; }
-        tr:hover td { background: #21252A; }
-        button { cursor: pointer; font-family: inherit; }
-      `}</style>
+    <MobileContext.Provider value={isMobile}>
+      <div style={{ display: "flex", height: "100vh", background: "#1B1E21", fontFamily: "'IBM Plex Sans', sans-serif", color: "#ECE9E2", position: "relative", overflow: "hidden" }}>
+        <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+          * { box-sizing: border-box; }
+          input, select { outline: none; }
+          input:focus, select:focus { border-color: #E8531F !important; }
+          ::-webkit-scrollbar { width: 8px; height: 8px; }
+          ::-webkit-scrollbar-thumb { background: #34393E; border-radius: 4px; }
+          table { border-collapse: collapse; width: 100%; min-width: 620px; }
+          th { text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8A8A8A; padding: 10px 12px; border-bottom: 1px solid #34393E; white-space: nowrap; }
+          td { padding: 12px; border-bottom: 1px solid #26292D; font-size: 14px; }
+          tr:hover td { background: #21252A; }
+          button { cursor: pointer; font-family: inherit; }
+          .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+          @media (max-width: 768px) {
+            td, th { padding: 10px 8px; font-size: 13px; }
+          }
+        `}</style>
 
-      {/* Sidebar */}
-      <div style={{ width: 220, background: "#151719", borderRight: "1px solid #2A2E32", display: "flex", flexDirection: "column", flexShrink: 0 }}>
-        <div style={{ padding: "22px 20px 18px" }}>
-          <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: 22, letterSpacing: "0.03em", color: "#ECE9E2" }}>ARCCON</div>
-          <div style={{ fontSize: 11, color: "#6B6F73", fontFamily: "'IBM Plex Mono', monospace", marginTop: 2 }}>CONTROLE DE LOCAÇÃO</div>
-        </div>
-        <nav style={{ padding: "8px 12px", display: "flex", flexDirection: "column", gap: 2 }}>
-          {NAV.map(({ id, label, icon: Icon }) => (
-            <button key={id} onClick={() => setTab(id)}
-              style={{
-                display: "flex", alignItems: "center", gap: 10, padding: "10px 12px",
-                borderRadius: 6, border: "none", textAlign: "left",
-                background: tab === id ? "#24282C" : "transparent",
-                color: tab === id ? "#ECE9E2" : "#9A9EA1",
-                fontSize: 14, fontWeight: 500, transition: "background 0.15s",
-              }}>
-              <Icon size={17} color={tab === id ? "#E8531F" : "#75797D"} />
-              {label}
-            </button>
-          ))}
-        </nav>
-        <div style={{ marginTop: "auto", padding: 16, fontSize: 11, color: "#54585C", fontFamily: "'IBM Plex Mono', monospace", borderTop: "1px solid #2A2E32" }}>
-          MVP · dados salvos<br />localmente na sua conta
-        </div>
-      </div>
-
-      {/* Conteúdo */}
-      <div style={{ flex: 1, overflowY: "auto", position: "relative" }}>
-        {tab === "dashboard" && <Dashboard produtos={produtos} cilindros={cilindros} clientes={clientes} contratos={contratos} />}
-        {tab === "produtos" && <Produtos produtos={produtos} save={saveProdutos} toast={showToast} />}
-        {tab === "cilindros" && <Cilindros cilindros={cilindros} produtos={produtos} save={saveCilindros} toast={showToast} />}
-        {tab === "clientes" && <Clientes clientes={clientes} save={saveClientes} toast={showToast} />}
-        {tab === "contratos" && (
-          <Contratos
-            contratos={contratos} clientes={clientes} cilindros={cilindros} produtos={produtos}
-            saveContratos={saveContratos} saveCilindros={saveCilindros} toast={showToast}
-          />
-        )}
-
-        {toast && (
+        {/* Barra superior mobile */}
+        {isMobile && (
           <div style={{
-            position: "fixed", bottom: 24, right: 24, padding: "12px 18px", borderRadius: 8,
-            background: toast.tipo === "erro" ? "#3A1E1E" : "#1E3A2E",
-            color: toast.tipo === "erro" ? "#E8735A" : "#5FBF8C",
-            border: `1px solid ${toast.tipo === "erro" ? "#5A2E2E" : "#2E5A42"}`,
-            fontSize: 13, display: "flex", alignItems: "center", gap: 8, zIndex: 50,
+            position: "fixed", top: 0, left: 0, right: 0, height: 56, zIndex: 40,
+            background: "#151719", borderBottom: "1px solid #2A2E32",
+            display: "flex", alignItems: "center", gap: 12, padding: "0 14px",
           }}>
-            {toast.tipo === "erro" ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}
-            {toast.msg}
+            <button onClick={() => setMenuAberto(true)} style={{ background: "none", border: "none", color: "#ECE9E2", padding: 6 }}>
+              <Menu size={22} />
+            </button>
+            <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: 18 }}>{tituloAtual}</div>
           </div>
         )}
+
+        {/* Fundo escurecido ao abrir a gaveta */}
+        {isMobile && menuAberto && (
+          <div onClick={() => setMenuAberto(false)}
+            style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 45 }} />
+        )}
+
+        {/* Sidebar / gaveta */}
+        <div style={{
+          width: 220, background: "#151719", borderRight: "1px solid #2A2E32",
+          display: "flex", flexDirection: "column", flexShrink: 0,
+          ...(isMobile
+            ? {
+                position: "fixed", top: 0, bottom: 0, left: 0, zIndex: 50,
+                transform: menuAberto ? "translateX(0)" : "translateX(-100%)",
+                transition: "transform 0.22s ease",
+              }
+            : {}),
+        }}>
+          <div style={{ padding: "22px 20px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div>
+              <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: 22, letterSpacing: "0.03em", color: "#ECE9E2" }}>ARCCON</div>
+              <div style={{ fontSize: 11, color: "#6B6F73", fontFamily: "'IBM Plex Mono', monospace", marginTop: 2 }}>CONTROLE DE LOCAÇÃO</div>
+            </div>
+            {isMobile && (
+              <button onClick={() => setMenuAberto(false)} style={{ background: "none", border: "none", color: "#8A8A8A" }}>
+                <X size={20} />
+              </button>
+            )}
+          </div>
+          <nav style={{ padding: "8px 12px", display: "flex", flexDirection: "column", gap: 2 }}>
+            {NAV.map(({ id, label, icon: Icon }) => (
+              <button key={id} onClick={() => irPara(id)}
+                style={{
+                  display: "flex", alignItems: "center", gap: 10, padding: "10px 12px",
+                  borderRadius: 6, border: "none", textAlign: "left",
+                  background: tab === id ? "#24282C" : "transparent",
+                  color: tab === id ? "#ECE9E2" : "#9A9EA1",
+                  fontSize: 14, fontWeight: 500, transition: "background 0.15s",
+                }}>
+                <Icon size={17} color={tab === id ? "#E8531F" : "#75797D"} />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div style={{ marginTop: "auto", padding: 16, fontSize: 11, color: "#54585C", fontFamily: "'IBM Plex Mono', monospace", borderTop: "1px solid #2A2E32" }}>
+            MVP · dados salvos<br />localmente na sua conta
+          </div>
+        </div>
+
+        {/* Conteúdo */}
+        <div style={{ flex: 1, overflowY: "auto", position: "relative", paddingTop: isMobile ? 56 : 0, width: "100%" }}>
+          {tab === "dashboard" && <Dashboard produtos={produtos} cilindros={cilindros} clientes={clientes} contratos={contratos} />}
+          {tab === "produtos" && <Produtos produtos={produtos} save={saveProdutos} toast={showToast} />}
+          {tab === "cilindros" && <Cilindros cilindros={cilindros} produtos={produtos} save={saveCilindros} toast={showToast} />}
+          {tab === "clientes" && <Clientes clientes={clientes} save={saveClientes} toast={showToast} />}
+          {tab === "contratos" && (
+            <Contratos
+              contratos={contratos} clientes={clientes} cilindros={cilindros} produtos={produtos}
+              saveContratos={saveContratos} saveCilindros={saveCilindros} toast={showToast}
+            />
+          )}
+
+          {toast && (
+            <div style={{
+              position: "fixed", bottom: isMobile ? 16 : 24, right: isMobile ? 16 : 24, left: isMobile ? 16 : "auto",
+              padding: "12px 18px", borderRadius: 8,
+              background: toast.tipo === "erro" ? "#3A1E1E" : "#1E3A2E",
+              color: toast.tipo === "erro" ? "#E8735A" : "#5FBF8C",
+              border: `1px solid ${toast.tipo === "erro" ? "#5A2E2E" : "#2E5A42"}`,
+              fontSize: 13, display: "flex", alignItems: "center", gap: 8, zIndex: 50,
+            }}>
+              {toast.tipo === "erro" ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}
+              {toast.msg}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </MobileContext.Provider>
   );
 }
 
@@ -272,6 +345,7 @@ export default function ArcconSystem() {
 // PAINEL / DASHBOARD
 // ============================================================
 function Dashboard({ cilindros, clientes, contratos }) {
+  const isMobile = useIsMobile();
   const contagem = useMemo(() => {
     const c = { estoque: 0, locado: 0, manutencao: 0, transito: 0, baixado: 0 };
     cilindros.forEach((cy) => { c[cy.status] = (c[cy.status] || 0) + 1; });
@@ -291,14 +365,14 @@ function Dashboard({ cilindros, clientes, contratos }) {
 
   return (
     <Page title="Painel" subtitle="Visão geral da operação">
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, 1fr)", gap: isMobile ? 10 : 14, marginBottom: 24 }}>
         <KPI label="Cilindros cadastrados" value={cilindros.length} />
         <KPI label="Clientes ativos" value={clientes.length} />
         <KPI label="Contratos ativos" value={contratosAtivos} />
         <KPI label="Receita recorrente/mês" value={fmtR$(receitaRecorrente)} accent />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.2fr 1fr", gap: 16 }}>
         <Panel title="Cilindros por status">
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {Object.entries(contagem).map(([status, qtd]) => {
@@ -340,10 +414,11 @@ function Dashboard({ cilindros, clientes, contratos }) {
 }
 
 function KPI({ label, value, accent }) {
+  const isMobile = useIsMobile();
   return (
-    <div style={{ background: "#1F2225", border: "1px solid #2A2E32", borderRadius: 10, padding: "16px 18px" }}>
+    <div style={{ background: "#1F2225", border: "1px solid #2A2E32", borderRadius: 10, padding: isMobile ? "12px 14px" : "16px 18px" }}>
       <div style={{ fontSize: 11, color: "#8A8A8A", fontFamily: "'IBM Plex Mono', monospace", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>{label}</div>
-      <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: 30, color: accent ? "#E8531F" : "#ECE9E2" }}>{value}</div>
+      <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: isMobile ? 22 : 30, color: accent ? "#E8531F" : "#ECE9E2", wordBreak: "break-word" }}>{value}</div>
     </div>
   );
 }
@@ -364,12 +439,19 @@ function Empty({ msg }) {
 }
 
 function Page({ title, subtitle, action, children }) {
+  const isMobile = useIsMobile();
   return (
-    <div style={{ padding: "28px 32px", maxWidth: 1100 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 22 }}>
+    <div style={{ padding: isMobile ? "16px" : "28px 32px", maxWidth: 1100 }}>
+      <div style={{
+        display: "flex", justifyContent: "space-between",
+        alignItems: isMobile ? "stretch" : "flex-end",
+        flexDirection: isMobile ? "column" : "row",
+        gap: isMobile ? 12 : 0,
+        marginBottom: isMobile ? 16 : 22,
+      }}>
         <div>
-          <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: 28 }}>{title}</div>
-          {subtitle && <div style={{ fontSize: 13, color: "#8A8A8A", marginTop: 2 }}>{subtitle}</div>}
+          {!isMobile && <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: 28 }}>{title}</div>}
+          {subtitle && <div style={{ fontSize: 13, color: "#8A8A8A", marginTop: isMobile ? 0 : 2 }}>{subtitle}</div>}
         </div>
         {action}
       </div>
@@ -397,9 +479,16 @@ const inputStyle = {
 };
 
 function Modal({ title, onClose, children, width = 480 }) {
+  const isMobile = useIsMobile();
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }}>
-      <div style={{ background: "#1F2225", border: "1px solid #34393E", borderRadius: 12, width, maxHeight: "85vh", overflowY: "auto", padding: 24 }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: isMobile ? "flex-end" : "center", justifyContent: "center", zIndex: 100 }}>
+      <div style={{
+        background: "#1F2225", border: "1px solid #34393E",
+        borderRadius: isMobile ? "16px 16px 0 0" : 12,
+        width: isMobile ? "100%" : width,
+        maxHeight: isMobile ? "92vh" : "85vh",
+        overflowY: "auto", padding: isMobile ? 18 : 24,
+      }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
           <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: 20 }}>{title}</div>
           <button onClick={onClose} style={{ background: "none", border: "none", color: "#8A8A8A" }}><X size={18} /></button>
@@ -411,11 +500,29 @@ function Modal({ title, onClose, children, width = 480 }) {
 }
 
 function PrimaryButton({ children, onClick, type = "button" }) {
+  const isMobile = useIsMobile();
   return (
     <button type={type} onClick={onClick} style={{
-      display: "flex", alignItems: "center", gap: 6, background: "#E8531F", color: "#1B1E21",
-      border: "none", borderRadius: 7, padding: "9px 16px", fontSize: 14, fontWeight: 600,
+      display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "#E8531F", color: "#1B1E21",
+      border: "none", borderRadius: 7, padding: "10px 16px", fontSize: 14, fontWeight: 600,
+      width: isMobile ? "100%" : "auto",
     }}>{children}</button>
+  );
+}
+
+function ModalFooter({ onCancel, children }) {
+  const isMobile = useIsMobile();
+  return (
+    <div style={{
+      display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20,
+      flexDirection: isMobile ? "column-reverse" : "row",
+    }}>
+      <button onClick={onCancel} style={{
+        background: "none", border: "1px solid #34393E", color: "#ECE9E2", borderRadius: 7,
+        padding: "10px 16px", width: isMobile ? "100%" : "auto",
+      }}>Cancelar</button>
+      {children}
+    </div>
   );
 }
 
@@ -455,6 +562,7 @@ function Produtos({ produtos, save, toast }) {
       <SearchBar value={busca} onChange={setBusca} placeholder="Buscar produto..." />
 
       <div style={{ background: "#1F2225", border: "1px solid #2A2E32", borderRadius: 10, overflow: "hidden", marginTop: 14 }}>
+        <div className="table-scroll">
         <table>
           <thead>
             <tr><th>Produto</th><th>Categoria</th><th>Capacidade</th><th>Peso vazio/cheio</th><th>Locação</th><th>Modalidade</th><th></th></tr>
@@ -476,6 +584,7 @@ function Produtos({ produtos, save, toast }) {
             ))}
           </tbody>
         </table>
+        </div>
         {filtrados.length === 0 && <Empty msg="Nenhum produto cadastrado. Clique em “Novo produto”." />}
       </div>
 
@@ -492,10 +601,11 @@ function ProdutoForm({ inicial, onSalvar, onFechar }) {
     fornecedor: "", ncm: "", ...inicial,
   });
   const set = (k) => (e) => setD({ ...d, [k]: e.target.value });
+  const isMobile = useIsMobile();
 
   return (
     <Modal title={inicial?.id ? "Editar produto" : "Novo produto"} onClose={onFechar} width={640}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
         <Field label="Nome do produto"><input style={inputStyle} value={d.nome} onChange={set("nome")} placeholder="Ex: Argônio 4.6" /></Field>
         <Field label="Categoria">
           <select style={inputStyle} value={d.categoria} onChange={set("categoria")}>
@@ -521,10 +631,9 @@ function ProdutoForm({ inicial, onSalvar, onFechar }) {
         <Field label="Fornecedor"><input style={inputStyle} value={d.fornecedor} onChange={set("fornecedor")} /></Field>
         <Field label="NCM"><input style={inputStyle} value={d.ncm} onChange={set("ncm")} /></Field>
       </div>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
-        <button onClick={onFechar} style={{ background: "none", border: "1px solid #34393E", color: "#ECE9E2", borderRadius: 7, padding: "9px 16px" }}>Cancelar</button>
+      <ModalFooter onCancel={onFechar}>
         <PrimaryButton onClick={() => onSalvar(d)}>Salvar produto</PrimaryButton>
-      </div>
+      </ModalFooter>
     </Modal>
   );
 }
@@ -574,6 +683,7 @@ function Cilindros({ cilindros, produtos, save, toast }) {
       <SearchBar value={busca} onChange={setBusca} placeholder="Buscar por número de série..." />
 
       <div style={{ background: "#1F2225", border: "1px solid #2A2E32", borderRadius: 10, overflow: "hidden", marginTop: 14 }}>
+        <div className="table-scroll">
         <table>
           <thead>
             <tr><th>Nº série</th><th>Produto</th><th>Status</th><th>Próx. requalificação</th><th>Localização</th><th></th></tr>
@@ -598,6 +708,7 @@ function Cilindros({ cilindros, produtos, save, toast }) {
             })}
           </tbody>
         </table>
+        </div>
         {filtrados.length === 0 && <Empty msg="Nenhum cilindro cadastrado." />}
       </div>
 
@@ -613,10 +724,11 @@ function CilindroForm({ inicial, produtos, onSalvar, onFechar }) {
   });
   const set = (k) => (e) => setD({ ...d, [k]: e.target.value });
   const previewReq = d.ultimoTeste ? calcularProximaRequalificacao(d.ultimoTeste) : null;
+  const isMobile = useIsMobile();
 
   return (
     <Modal title={inicial?.id ? "Editar cilindro" : "Novo cilindro"} onClose={onFechar}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
         <Field label="Número de série"><input style={inputStyle} value={d.numeroSerie} onChange={set("numeroSerie")} placeholder="Ex: CIL-000123" /></Field>
         <Field label="Produto/gás vinculado">
           <select style={inputStyle} value={d.produtoId} onChange={set("produtoId")}>
@@ -639,10 +751,9 @@ function CilindroForm({ inicial, produtos, onSalvar, onFechar }) {
           Próxima requalificação calculada automaticamente: <b style={{ color: "#ECE9E2" }}>{previewReq}</b> (+5 anos)
         </div>
       )}
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
-        <button onClick={onFechar} style={{ background: "none", border: "1px solid #34393E", color: "#ECE9E2", borderRadius: 7, padding: "9px 16px" }}>Cancelar</button>
+      <ModalFooter onCancel={onFechar}>
         <PrimaryButton onClick={() => onSalvar(d)}>Salvar cilindro</PrimaryButton>
-      </div>
+      </ModalFooter>
     </Modal>
   );
 }
@@ -690,6 +801,7 @@ function Clientes({ clientes, save, toast }) {
       <SearchBar value={busca} onChange={setBusca} placeholder="Buscar cliente..." />
 
       <div style={{ background: "#1F2225", border: "1px solid #2A2E32", borderRadius: 10, overflow: "hidden", marginTop: 14 }}>
+        <div className="table-scroll">
         <table>
           <thead>
             <tr><th>Nome/Razão social</th><th>Tipo</th><th>Documento</th><th>Segmento</th><th>Contato</th><th>Crédito</th><th></th></tr>
@@ -717,6 +829,7 @@ function Clientes({ clientes, save, toast }) {
             ))}
           </tbody>
         </table>
+        </div>
         {filtrados.length === 0 && <Empty msg="Nenhum cliente cadastrado." />}
       </div>
 
@@ -732,10 +845,11 @@ function ClienteForm({ inicial, onSalvar, onFechar }) {
     statusCredito: "aprovado", ...inicial,
   });
   const set = (k) => (e) => setD({ ...d, [k]: e.target.value });
+  const isMobile = useIsMobile();
 
   return (
     <Modal title={inicial?.id ? "Editar cliente" : "Novo cliente"} onClose={onFechar} width={640}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
         <Field label="Tipo">
           <select style={inputStyle} value={d.tipo} onChange={set("tipo")}>
             <option value="PF">Pessoa física</option><option value="PJ">Pessoa jurídica</option>
@@ -771,10 +885,9 @@ function ClienteForm({ inicial, onSalvar, onFechar }) {
           </select>
         </Field>
       </div>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
-        <button onClick={onFechar} style={{ background: "none", border: "1px solid #34393E", color: "#ECE9E2", borderRadius: 7, padding: "9px 16px" }}>Cancelar</button>
+      <ModalFooter onCancel={onFechar}>
         <PrimaryButton onClick={() => onSalvar(d)}>Salvar cliente</PrimaryButton>
-      </div>
+      </ModalFooter>
     </Modal>
   );
 }
@@ -821,6 +934,7 @@ function Contratos({ contratos, clientes, cilindros, produtos, saveContratos, sa
       action={<PrimaryButton onClick={() => setModal({})}><Plus size={16} />Novo contrato</PrimaryButton>}>
 
       <div style={{ background: "#1F2225", border: "1px solid #2A2E32", borderRadius: 10, overflow: "hidden" }}>
+        <div className="table-scroll">
         <table>
           <thead>
             <tr><th>Cliente</th><th>Cilindros</th><th>Valor mensal</th><th>Início</th><th>Status</th><th></th></tr>
@@ -848,6 +962,7 @@ function Contratos({ contratos, clientes, cilindros, produtos, saveContratos, sa
             ))}
           </tbody>
         </table>
+        </div>
         {contratos.length === 0 && <Empty msg="Nenhum contrato criado ainda." />}
       </div>
 
@@ -909,10 +1024,9 @@ function ContratoForm({ clientes, cilindros, produtos, onSalvar, onFechar }) {
         </div>
       )}
 
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
-        <button onClick={onFechar} style={{ background: "none", border: "1px solid #34393E", color: "#ECE9E2", borderRadius: 7, padding: "9px 16px" }}>Cancelar</button>
+      <ModalFooter onCancel={onFechar}>
         <PrimaryButton onClick={() => onSalvar({ clienteId, cilindroIds, valorMensal: Number(valorMensal) || 0 })}>Criar contrato</PrimaryButton>
-      </div>
+      </ModalFooter>
     </Modal>
   );
 }
